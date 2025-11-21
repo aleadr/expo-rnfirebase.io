@@ -32,8 +32,22 @@ export default function App() {
 
   // Email/Password Sign In
   const signInWithEmail = async () => {
+    // Basic input validation
     if (!email || !password) {
       Alert.alert('Error', 'Please enter email and password');
+      return;
+    }
+
+    // Basic email format validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      Alert.alert('Error', 'Please enter a valid email address');
+      return;
+    }
+
+    // Password strength check
+    if (password.length < 6) {
+      Alert.alert('Error', 'Password must be at least 6 characters long');
       return;
     }
     
@@ -42,16 +56,35 @@ export default function App() {
       await auth().signInWithEmailAndPassword(email, password);
       Alert.alert('Success', 'Signed in successfully!');
     } catch (error) {
+      // Auto-create account if user doesn't exist (for simplified UX)
+      // Note: In production, consider separate sign-up flow for better security
       if (error.code === 'auth/user-not-found') {
-        // User doesn't exist, create new account
         try {
           await auth().createUserWithEmailAndPassword(email, password);
           Alert.alert('Success', 'Account created and signed in!');
         } catch (createError) {
-          Alert.alert('Error', createError.message);
+          // User-friendly error messages
+          let errorMessage = 'Failed to create account';
+          if (createError.code === 'auth/email-already-in-use') {
+            errorMessage = 'This email is already in use';
+          } else if (createError.code === 'auth/invalid-email') {
+            errorMessage = 'Invalid email address';
+          } else if (createError.code === 'auth/weak-password') {
+            errorMessage = 'Password is too weak';
+          }
+          Alert.alert('Error', errorMessage);
         }
       } else {
-        Alert.alert('Error', error.message);
+        // User-friendly error messages for login
+        let errorMessage = 'Failed to sign in';
+        if (error.code === 'auth/wrong-password') {
+          errorMessage = 'Incorrect password';
+        } else if (error.code === 'auth/invalid-email') {
+          errorMessage = 'Invalid email address';
+        } else if (error.code === 'auth/user-disabled') {
+          errorMessage = 'This account has been disabled';
+        }
+        Alert.alert('Error', errorMessage);
       }
     } finally {
       setLoading(false);
@@ -75,7 +108,16 @@ export default function App() {
       await auth().signInWithCredential(googleCredential);
       Alert.alert('Success', 'Signed in with Google!');
     } catch (error) {
-      Alert.alert('Error', error.message || 'Google Sign-In failed');
+      // User-friendly error messages
+      let errorMessage = 'Google Sign-In failed';
+      if (error.code === 'sign_in_cancelled') {
+        errorMessage = 'Sign-in was cancelled';
+      } else if (error.code === 'in_progress') {
+        errorMessage = 'Sign-in is already in progress';
+      } else if (error.code === 'play_services_not_available') {
+        errorMessage = 'Google Play Services not available';
+      }
+      Alert.alert('Error', errorMessage);
     } finally {
       setLoading(false);
     }
@@ -89,7 +131,7 @@ export default function App() {
       await GoogleSignin.signOut();
       Alert.alert('Success', 'Signed out successfully!');
     } catch (error) {
-      Alert.alert('Error', error.message);
+      Alert.alert('Error', 'Failed to sign out. Please try again.');
     } finally {
       setLoading(false);
     }
